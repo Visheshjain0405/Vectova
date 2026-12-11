@@ -148,6 +148,35 @@ app.post("/api/contact", async (req, res) => {
   }
 });
 
+const KEEP_ALIVE_INTERVAL_MS = 14 * 60 * 1000;
+
+function startKeepAlive() {
+  const baseUrl = (
+    process.env.KEEP_ALIVE_URL ||
+    process.env.RENDER_EXTERNAL_URL ||
+    ""
+  ).replace(/\/+$/, "");
+
+  if (!baseUrl) return;
+
+  const healthUrl = `${baseUrl}/api/health`;
+  console.log(`[vectova-backend] Keep-alive cron enabled for ${healthUrl} (every 14m)`);
+
+  const timer = setInterval(async () => {
+    try {
+      const res = await fetch(healthUrl, { signal: AbortSignal.timeout(10000) });
+      if (!res.ok) {
+        console.warn(`[vectova-backend] Keep-alive ping returned ${res.status}`);
+      }
+    } catch (err) {
+      console.warn("[vectova-backend] Keep-alive ping failed:", err.message);
+    }
+  }, KEEP_ALIVE_INTERVAL_MS);
+
+  timer.unref();
+}
+
 app.listen(port, () => {
   console.log(`[vectova-backend] Listening on http://localhost:${port}`);
+  startKeepAlive();
 });
