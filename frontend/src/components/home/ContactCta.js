@@ -48,6 +48,7 @@ export default function ContactCta() {
       const response = await fetch(`${API_BASE_URL}/contact`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
+        signal: AbortSignal.timeout(15000),
         body: JSON.stringify({
           name: trimmedName,
           email: trimmedEmail,

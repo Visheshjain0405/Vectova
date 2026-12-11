@@ -1,10 +1,14 @@
 import "dotenv/config";
 import express from "express";
 import cors from "cors";
+import { Resend } from "resend";
 import nodemailer from "nodemailer";
 
 const app = express();
 const port = Number(process.env.PORT) || 8000;
+
+const resendApiKey = process.env.RESEND_API_KEY || "";
+const resend = resendApiKey ? new Resend(resendApiKey) : null;
 
 const smtpHost = process.env.SMTP_HOST || "smtp.hostinger.com";
 const smtpPort = Number(process.env.SMTP_PORT) || 465;
@@ -12,21 +16,27 @@ const smtpSecure = process.env.SMTP_SECURE !== "false";
 const smtpUser = process.env.SMTP_USER || "contact@vectova.in";
 const smtpPass = process.env.SMTP_PASS || "";
 
-if (!smtpPass) {
-  console.warn("[vectova-backend] Warning: SMTP_PASS is not set.");
-}
+const transporter =
+  !resend && smtpPass
+    ? nodemailer.createTransport({
+        host: smtpHost,
+        port: smtpPort,
+        secure: smtpSecure,
+        connectionTimeout: 10000,
+        greetingTimeout: 10000,
+        socketTimeout: 15000,
+        auth: {
+          user: smtpUser,
+          pass: smtpPass,
+        },
+      })
+    : null;
 
-const transporter = smtpPass
-  ? nodemailer.createTransport({
-      host: smtpHost,
-      port: smtpPort,
-      secure: smtpSecure,
-      auth: {
-        user: smtpUser,
-        pass: smtpPass,
-      },
-    })
-  : null;
+if (!resend && !transporter) {
+  console.warn(
+    "[vectova-backend] Warning: Neither RESEND_API_KEY nor SMTP_PASS is set."
+  );
+}
 
 const allowedOrigins = (process.env.FRONTEND_ORIGIN || "http://localhost:3000")
   .split(",")
@@ -66,8 +76,43 @@ function wrapEmailHtml(innerHtml) {
   `;
 }
 
+async function sendEmail({ from, to, replyTo, subject, text, html }) {
+  if (resend) {
+    const { data, error } = await resend.emails.send({
+      from,
+      to,
+      replyTo,
+      subject,
+      text,
+      html,
+    });
+    if (error) {
+      throw new Error(error.message || "Resend failed to send email.");
+    }
+    return data?.id;
+  }
+
+  if (transporter) {
+    const info = await transporter.sendMail({
+      from,
+      to,
+      replyTo,
+      subject,
+      text,
+      html,
+    });
+    return info?.messageId;
+  }
+
+  throw new Error("Email service is not configured on the server.");
+}
+
 app.get("/api/health", (_req, res) => {
-  res.json({ ok: true, service: "vectova-backend" });
+  res.json({
+    ok: true,
+    service: "vectova-backend",
+    mailer: resend ? "resend" : transporter ? "smtp" : "none",
+  });
 });
 
 app.post("/api/contact", async (req, res) => {
@@ -99,13 +144,16 @@ app.post("/api/contact", async (req, res) => {
       .json({ error: "Project overview must be under 5000 characters." });
   }
 
-  if (!transporter) {
+  if (!resend && !transporter) {
     return res
       .status(500)
       .json({ error: "Email service is not configured on the server." });
   }
 
-  const fromEmail = process.env.SMTP_FROM || `Vectova <${smtpUser}>`;
+  const fromEmail =
+    process.env.RESEND_FROM_EMAIL ||
+    process.env.SMTP_FROM ||
+    "Vectova <contact@vectova.in>";
   const toEmail = process.env.CONTACT_TO_EMAIL || "contact@vectova.in";
 
   const subject = `New Project Inquiry: ${cleanService} — ${cleanName}`;
@@ -114,8 +162,8 @@ app.post("/api/contact", async (req, res) => {
     : "<em>Not specified</em>";
 
   try {
-    // 1. Notify Vectova team at contact@vectova.in
-    const info = await transporter.sendMail({
+    // 1. Notify Vectova admin at contact@vectova.in
+    const messageId = await sendEmail({
       from: fromEmail,
       to: toEmail,
       replyTo: cleanEmail,
@@ -156,7 +204,7 @@ app.post("/api/contact", async (req, res) => {
     // 2. Send thank-you confirmation email to the user
     let autoReplySent = false;
     try {
-      await transporter.sendMail({
+      await sendEmail({
         from: fromEmail,
         to: cleanEmail,
         replyTo: toEmail,
@@ -199,11 +247,11 @@ app.post("/api/contact", async (req, res) => {
       console.warn("[vectova-backend] Thank-you email failed:", replyErr.message);
     }
 
-    return res.status(200).json({ ok: true, id: info?.messageId, autoReplySent });
+    return res.status(200).json({ ok: true, id: messageId, autoReplySent });
   } catch (err) {
-    console.error("[vectova-backend] SMTP error:", err);
+    console.error("[vectova-backend] Mail error:", err);
     return res.status(502).json({
-      error: "Unable to send your inquiry right now. Please try again.",
+      error: err.message || "Unable to send your inquiry right now. Please try again.",
     });
   }
 });
