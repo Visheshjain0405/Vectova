@@ -1,4 +1,36 @@
-.DS_Store
+# Dependencies
 node_modules/
+.pnp
+.pnp.*
+
+# Next.js & build outputs
+.next/
+out/
+build/
+dist/
+.vercel/
+
+# Environment variables (keep *.example templates tracked)
 .env
-.env*.local
+.env.*
+!.env.example
+
+# Logs
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+pnpm-debug.log*
+*.log
+
+# Cache & TypeScript
+*.tsbuildinfo
+next-env.d.ts
+.eslintcache
+
+# OS & Editor files
+.DS_Store
+Thumbs.db
+desktop.ini
+.idea/
+*.swp
+*.swo

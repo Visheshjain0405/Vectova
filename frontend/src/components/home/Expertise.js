@@ -14,6 +14,7 @@ import {
 } from "framer-motion";
 import { ArrowRight } from "lucide-react";
 import { SITE_CONFIG } from "@/constants/site";
+import { useIsDesktop } from "@/hooks/useIsDesktop";
 
 
 /* Matches --color-vectova-ink, and a light slate for unlit items */
@@ -47,6 +48,7 @@ export default function Expertise() {
 /* ------------------------------------------------------------------ */
 
 function PinnedList({ skills }) {
+  const isDesktop = useIsDesktop();
   const total = skills.length;
   const trackRef = useRef(null);
   const listRef = useRef(null);
@@ -96,9 +98,11 @@ function PinnedList({ skills }) {
   return (
     <>
       {/* Header above the pinned area on small screens */}
-      <div className="mx-auto max-w-7xl px-5 pt-20 sm:px-8 sm:pt-28 lg:hidden">
-        <Header />
-      </div>
+      {!isDesktop && (
+        <div className="mx-auto max-w-7xl px-5 pt-20 sm:px-8 sm:pt-28 lg:hidden">
+          <Header />
+        </div>
+      )}
 
       <div
         ref={trackRef}
@@ -108,42 +112,44 @@ function PinnedList({ skills }) {
         <div className="sticky top-0 h-svh overflow-hidden">
           <div className="mx-auto grid h-full max-w-7xl px-5 sm:px-8 lg:grid-cols-12 lg:gap-12">
             {/* Left: statement, counter, link */}
-            <div className="hidden flex-col justify-center lg:col-span-5 lg:flex">
-              <Header />
+            {isDesktop && (
+              <div className="hidden flex-col justify-center lg:col-span-5 lg:flex">
+                <Header />
 
-              <div className="mt-12">
-                <div className="flex items-baseline gap-3">
-                  <span
-                    className={`${sora.className} relative inline-block h-[3.25rem] w-[4.5rem] overflow-hidden text-5xl font-bold leading-none tracking-[-0.04em] text-vectova-primary`}
-                  >
-                    <AnimatePresence initial={false} mode="popLayout">
-                      <motion.span
-                        key={active}
-                        initial={{ y: "100%" }}
-                        animate={{ y: "0%" }}
-                        exit={{ y: "-100%" }}
-                        transition={{ duration: 0.35, ease: [0.16, 1, 0.3, 1] }}
-                        className="absolute inset-x-0 bottom-0"
-                      >
-                        {String(active + 1).padStart(2, "0")}
-                      </motion.span>
-                    </AnimatePresence>
-                  </span>
-                  <span className="text-sm font-medium text-vectova-muted">
-                    of {String(total).padStart(2, "0")} specializations
-                  </span>
+                <div className="mt-12">
+                  <div className="flex items-baseline gap-3">
+                    <span
+                      className={`${sora.className} relative inline-block h-[3.25rem] w-[4.5rem] overflow-hidden text-5xl font-bold leading-none tracking-[-0.04em] text-vectova-primary`}
+                    >
+                      <AnimatePresence initial={false} mode="popLayout">
+                        <motion.span
+                          key={active}
+                          initial={{ y: "100%" }}
+                          animate={{ y: "0%" }}
+                          exit={{ y: "-100%" }}
+                          transition={{ duration: 0.35, ease: [0.16, 1, 0.3, 1] }}
+                          className="absolute inset-x-0 bottom-0"
+                        >
+                          {String(active + 1).padStart(2, "0")}
+                        </motion.span>
+                      </AnimatePresence>
+                    </span>
+                    <span className="text-sm font-medium text-vectova-muted">
+                      of {String(total).padStart(2, "0")} specializations
+                    </span>
+                  </div>
+
+                  <div className="mt-4 h-[3px] w-full max-w-xs overflow-hidden rounded-full bg-vectova-border">
+                    <motion.div
+                      style={{ scaleX: scrollYProgress }}
+                      className="h-full origin-left rounded-full bg-gradient-to-r from-vectova-primary to-vectova-secondary"
+                    />
+                  </div>
                 </div>
 
-                <div className="mt-4 h-[3px] w-full max-w-xs overflow-hidden rounded-full bg-vectova-border">
-                  <motion.div
-                    style={{ scaleX: scrollYProgress }}
-                    className="h-full origin-left rounded-full bg-gradient-to-r from-vectova-primary to-vectova-secondary"
-                  />
-                </div>
+                <Footer className="mt-12" />
               </div>
-
-              <Footer className="mt-12" />
-            </div>
+            )}
 
             {/* Right: the big list window */}
             <div className="relative h-full lg:col-span-7">
@@ -190,9 +196,11 @@ function PinnedList({ skills }) {
       </div>
 
       {/* Footer below the pinned area on small screens */}
-      <div className="mx-auto max-w-7xl px-5 pb-20 sm:px-8 sm:pb-28 lg:hidden">
-        <Footer />
-      </div>
+      {!isDesktop && (
+        <div className="mx-auto max-w-7xl px-5 pb-20 sm:px-8 sm:pb-28 lg:hidden">
+          <Footer />
+        </div>
+      )}
     </>
   );
 }

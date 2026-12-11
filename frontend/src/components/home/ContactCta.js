@@ -3,8 +3,12 @@
 import { useState } from "react";
 import { sora } from "@/components/home/fonts";
 import { motion } from "framer-motion";
-import { Mail, Clock, ShieldCheck, ArrowRight, CheckCircle2, Sparkles } from "lucide-react";
+import { Mail, Clock, ShieldCheck, ArrowRight, CheckCircle2, Sparkles, AlertCircle } from "lucide-react";
 import { SITE_CONFIG } from "@/constants/site";
+
+const API_BASE_URL = (
+  process.env.NEXT_PUBLIC_API_BASE_URL || "http://localhost:8000/api"
+).replace(/\/+$/, "");
 
 
 const SERVICES_OPTIONS = [
@@ -23,20 +27,57 @@ export default function ContactCta() {
     message: "",
   });
   const [formSubmitted, setFormSubmitted] = useState(false);
+  const [isSubmitting, setIsSubmitting] = useState(false);
+  const [errorMessage, setErrorMessage] = useState("");
 
-  const handleSubmit = (e) => {
+  const handleSubmit = async (e) => {
     e.preventDefault();
-    if (!formState.name || !formState.email) return;
+    if (isSubmitting) return;
 
-    // Open user's email client with genuine pre-filled data
-    const subject = encodeURIComponent(
-      `Project Inquiry: ${formState.service} — ${formState.name}`
-    );
-    const body = encodeURIComponent(
-      `Name: ${formState.name}\nEmail: ${formState.email}\nService Interested In: ${formState.service}\n\nProject Overview:\n${formState.message || "Not specified"}`
-    );
-    window.location.href = `mailto:${SITE_CONFIG.contact.email}?subject=${subject}&body=${body}`;
-    setFormSubmitted(true);
+    const trimmedName = formState.name.trim();
+    const trimmedEmail = formState.email.trim();
+    if (!trimmedName || !trimmedEmail) {
+      setErrorMessage("Please enter your name and work email.");
+      return;
+    }
+
+    setIsSubmitting(true);
+    setErrorMessage("");
+
+    try {
+      const response = await fetch(`${API_BASE_URL}/contact`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          name: trimmedName,
+          email: trimmedEmail,
+          service: formState.service,
+          message: formState.message.trim(),
+        }),
+      });
+
+      const data = await response.json().catch(() => ({}));
+      if (!response.ok) {
+        setErrorMessage(
+          data.error || "Unable to send your inquiry right now. Please try again."
+        );
+        return;
+      }
+
+      setFormSubmitted(true);
+      setFormState({
+        name: "",
+        email: "",
+        service: SERVICES_OPTIONS[0],
+        message: "",
+      });
+    } catch {
+      setErrorMessage(
+        `Could not reach the server. Please try again or email ${SITE_CONFIG.contact.email}.`
+      );
+    } finally {
+      setIsSubmitting(false);
+    }
   };
 
   return (
@@ -143,10 +184,10 @@ export default function ContactCta() {
                       <CheckCircle2 className="h-9 w-9" />
                     </div>
                     <h3 className={`${sora.className} mt-6 text-2xl font-bold text-neutral-100`}>
-                      Inquiry Initiated!
+                      Inquiry Received!
                     </h3>
                     <p className="mx-auto mt-3 max-w-md text-sm leading-relaxed text-neutral-400">
-                      Your default email application has been launched with your project details pre-filled. If it did not open automatically, please send your email directly to{" "}
+                      Thank you for reaching out. Your project details have been delivered to our team and we will respond within 24 business hours. You can also reach us directly at{" "}
                       <a
                         href={`mailto:${SITE_CONFIG.contact.email}`}
                         className="font-semibold text-neutral-100 underline"
@@ -247,11 +288,22 @@ export default function ContactCta() {
                       />
                     </div>
 
+                    {errorMessage && (
+                      <div
+                        role="alert"
+                        className="flex items-start gap-2.5 rounded-xl border border-neutral-700 bg-neutral-900/80 px-4 py-3 text-xs text-neutral-200"
+                      >
+                        <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-neutral-300" />
+                        <span>{errorMessage}</span>
+                      </div>
+                    )}
+
                     <button
                       type="submit"
-                      className="group flex w-full items-center justify-center gap-2 rounded-full bg-neutral-100 px-6 py-4 text-center text-sm font-bold text-neutral-950 shadow-xl shadow-black/40 transition-all duration-300 hover:bg-neutral-200 hover:scale-[1.01] active:scale-[0.99] cursor-pointer"
+                      disabled={isSubmitting}
+                      className="group flex w-full items-center justify-center gap-2 rounded-full bg-neutral-100 px-6 py-4 text-center text-sm font-bold text-neutral-950 shadow-xl shadow-black/40 transition-all duration-300 hover:bg-neutral-200 hover:scale-[1.01] active:scale-[0.99] disabled:cursor-not-allowed disabled:opacity-60 cursor-pointer"
                     >
-                      <span>Discuss Your Project</span>
+                      <span>{isSubmitting ? "Sending Inquiry..." : "Discuss Your Project"}</span>
                       <ArrowRight className="h-4 w-4 transition-transform duration-300 group-hover:translate-x-1" />
                     </button>
                   </form>

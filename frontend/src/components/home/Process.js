@@ -12,6 +12,7 @@ import {
 } from "framer-motion";
 import { Search, Compass, Code, Rocket, Check } from "lucide-react";
 import { SITE_CONFIG } from "@/constants/site";
+import { useIsDesktop } from "@/hooks/useIsDesktop";
 
 
 const PROCESS_ICONS = [Search, Compass, Code, Rocket];
@@ -51,6 +52,7 @@ export default function Process() {
 /* ------------------------------------------------------------------ */
 
 function PinnedDial({ steps }) {
+  const isDesktop = useIsDesktop();
   const n = steps.length;
   const trackRef = useRef(null);
   const gradientId = useId();
@@ -86,9 +88,11 @@ function PinnedDial({ steps }) {
   return (
     <>
       {/* Header above the pinned area on small screens */}
-      <div className="mx-auto max-w-7xl px-5 pt-20 sm:px-8 sm:pt-28 lg:hidden">
-        <Header />
-      </div>
+      {!isDesktop && (
+        <div className="mx-auto max-w-7xl px-5 pt-20 sm:px-8 sm:pt-28 lg:hidden">
+          <Header />
+        </div>
+      )}
 
       <div ref={trackRef} style={{ height: `${100 + n * VH_PER_STEP}vh` }} className="relative">
         <div className="sticky top-0 h-svh overflow-hidden">
@@ -100,9 +104,11 @@ function PinnedDial({ steps }) {
           <div className="mx-auto flex h-full max-w-7xl flex-col items-center justify-center gap-8 px-5 sm:px-8 lg:grid lg:grid-cols-12 lg:items-center lg:gap-12">
             {/* Left: header + active stage detail + stage list */}
             <div className="order-2 w-full lg:order-1 lg:col-span-5">
-              <div className="hidden lg:block">
-                <Header />
-              </div>
+              {isDesktop && (
+                <div className="hidden lg:block">
+                  <Header />
+                </div>
+              )}
 
               <div className="relative min-h-[132px] lg:mt-10 lg:min-h-[150px]">
                 <AnimatePresence mode="wait" initial={false}>

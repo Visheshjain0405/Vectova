@@ -1,6 +1,6 @@
 // Public site origin, used for canonical URLs, the sitemap and social previews.
-// Set NEXT_PUBLIC_SITE_URL in production (e.g. https://vectova.in) — no trailing slash.
-const SITE_URL = (process.env.NEXT_PUBLIC_SITE_URL || "https://vectova.in").replace(/\/+$/, "");
+// Set NEXT_PUBLIC_SITE_URL in production (e.g. https://www.vectova.in) — no trailing slash.
+const SITE_URL = (process.env.NEXT_PUBLIC_SITE_URL || "https://www.vectova.in").replace(/\/+$/, "");
 
 export const SITE_CONFIG = {
   name: "Vectova",
@@ -251,7 +251,7 @@ export const SITE_CONFIG = {
   ],
   contact: {
     email: "contact@vectova.in",
-    supportEmail: "hello@vectova.in",
+    supportEmail: "contact@vectova.in",
     address: "Serving clients in India & Internationally",
   },
   colors: {

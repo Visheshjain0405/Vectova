@@ -19,7 +19,7 @@ export default function Footer() {
               </span>
             </Link>
             <p className="mt-4 text-sm leading-relaxed text-neutral-400 max-w-sm">
-              {SITE_CONFIG.description}
+              Engineering AI agents, workflow automation, custom software, mobile apps, and cloud systems for ambitious teams.
             </p>
             <p className="mt-2 text-xs font-semibold text-neutral-100">
               {SITE_CONFIG.tagline}
