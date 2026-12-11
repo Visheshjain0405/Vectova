@@ -1,16 +1,32 @@
 import "dotenv/config";
 import express from "express";
 import cors from "cors";
-import { Resend } from "resend";
+import nodemailer from "nodemailer";
 
 const app = express();
 const port = Number(process.env.PORT) || 8000;
 
-const resendApiKey = process.env.RESEND_API_KEY;
-if (!resendApiKey) {
-  console.warn("[vectova-backend] Warning: RESEND_API_KEY is not set.");
+const smtpHost = process.env.SMTP_HOST || "smtp.hostinger.com";
+const smtpPort = Number(process.env.SMTP_PORT) || 465;
+const smtpSecure = process.env.SMTP_SECURE !== "false";
+const smtpUser = process.env.SMTP_USER || "contact@vectova.in";
+const smtpPass = process.env.SMTP_PASS || "";
+
+if (!smtpPass) {
+  console.warn("[vectova-backend] Warning: SMTP_PASS is not set.");
 }
-const resend = resendApiKey ? new Resend(resendApiKey) : null;
+
+const transporter = smtpPass
+  ? nodemailer.createTransport({
+      host: smtpHost,
+      port: smtpPort,
+      secure: smtpSecure,
+      auth: {
+        user: smtpUser,
+        pass: smtpPass,
+      },
+    })
+  : null;
 
 const allowedOrigins = (process.env.FRONTEND_ORIGIN || "http://localhost:3000")
   .split(",")
@@ -40,6 +56,14 @@ function escapeHtml(value) {
     .replace(/>/g, "&gt;")
     .replace(/"/g, "&quot;")
     .replace(/'/g, "&#39;");
+}
+
+function wrapEmailHtml(innerHtml) {
+  return `
+    <div style="font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; max-width: 600px; margin: 0 auto; padding: 24px; background: #0a0a0a; color: #fafafa; border: 1px solid #262626; border-radius: 12px;">
+      ${innerHtml}
+    </div>
+  `;
 }
 
 app.get("/api/health", (_req, res) => {
@@ -75,16 +99,14 @@ app.post("/api/contact", async (req, res) => {
       .json({ error: "Project overview must be under 5000 characters." });
   }
 
-  if (!resend) {
+  if (!transporter) {
     return res
       .status(500)
       .json({ error: "Email service is not configured on the server." });
   }
 
-  const fromEmail =
-    process.env.RESEND_FROM_EMAIL || "Vectova <onboarding@resend.dev>";
-  const toEmail =
-    process.env.CONTACT_TO_EMAIL || "visheshjain0405@gmail.com";
+  const fromEmail = process.env.SMTP_FROM || `Vectova <${smtpUser}>`;
+  const toEmail = process.env.CONTACT_TO_EMAIL || "contact@vectova.in";
 
   const subject = `New Project Inquiry: ${cleanService} — ${cleanName}`;
   const safeMessageHtml = cleanMessage
@@ -92,7 +114,8 @@ app.post("/api/contact", async (req, res) => {
     : "<em>Not specified</em>";
 
   try {
-    const { data, error } = await resend.emails.send({
+    // 1. Notify Vectova team at contact@vectova.in
+    const info = await transporter.sendMail({
       from: fromEmail,
       to: toEmail,
       replyTo: cleanEmail,
@@ -107,42 +130,79 @@ app.post("/api/contact", async (req, res) => {
         `Project Overview:`,
         cleanMessage || "Not specified",
       ].join("\n"),
-      html: `
-        <div style="font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; max-width: 600px; margin: 0 auto; padding: 24px; background: #0a0a0a; color: #fafafa; border: 1px solid #262626; border-radius: 12px;">
-          <h2 style="margin: 0 0 16px; font-size: 20px; color: #fafafa;">New Project Inquiry</h2>
-          <table style="width: 100%; border-collapse: collapse; margin-bottom: 20px; font-size: 14px;">
-            <tr>
-              <td style="padding: 8px 0; color: #a3a3a3; width: 140px;">Name / Company</td>
-              <td style="padding: 8px 0; color: #fafafa; font-weight: 600;">${escapeHtml(cleanName)}</td>
-            </tr>
-            <tr>
-              <td style="padding: 8px 0; color: #a3a3a3;">Work Email</td>
-              <td style="padding: 8px 0; color: #fafafa;"><a href="mailto:${escapeHtml(cleanEmail)}" style="color: #fafafa;">${escapeHtml(cleanEmail)}</a></td>
-            </tr>
-            <tr>
-              <td style="padding: 8px 0; color: #a3a3a3;">Service</td>
-              <td style="padding: 8px 0; color: #fafafa;">${escapeHtml(cleanService)}</td>
-            </tr>
-          </table>
-          <div style="padding: 16px; background: #111111; border: 1px solid #262626; border-radius: 8px;">
-            <div style="font-size: 12px; text-transform: uppercase; letter-spacing: 0.08em; color: #a3a3a3; margin-bottom: 8px;">Project Overview</div>
-            <div style="font-size: 14px; line-height: 1.6; color: #fafafa;">${safeMessageHtml}</div>
-          </div>
+      html: wrapEmailHtml(`
+        <h2 style="margin: 0 0 16px; font-size: 20px; color: #fafafa;">New Project Inquiry</h2>
+        <table style="width: 100%; border-collapse: collapse; margin-bottom: 20px; font-size: 14px;">
+          <tr>
+            <td style="padding: 8px 0; color: #a3a3a3; width: 140px;">Name / Company</td>
+            <td style="padding: 8px 0; color: #fafafa; font-weight: 600;">${escapeHtml(cleanName)}</td>
+          </tr>
+          <tr>
+            <td style="padding: 8px 0; color: #a3a3a3;">Work Email</td>
+            <td style="padding: 8px 0; color: #fafafa;"><a href="mailto:${escapeHtml(cleanEmail)}" style="color: #fafafa;">${escapeHtml(cleanEmail)}</a></td>
+          </tr>
+          <tr>
+            <td style="padding: 8px 0; color: #a3a3a3;">Service</td>
+            <td style="padding: 8px 0; color: #fafafa;">${escapeHtml(cleanService)}</td>
+          </tr>
+        </table>
+        <div style="padding: 16px; background: #111111; border: 1px solid #262626; border-radius: 8px;">
+          <div style="font-size: 12px; text-transform: uppercase; letter-spacing: 0.08em; color: #a3a3a3; margin-bottom: 8px;">Project Overview</div>
+          <div style="font-size: 14px; line-height: 1.6; color: #fafafa;">${safeMessageHtml}</div>
         </div>
-      `,
+      `),
     });
 
-    if (error) {
-      console.error("[vectova-backend] Resend error:", error);
-      return res.status(502).json({
-        error: error.message || "Failed to send inquiry email.",
+    // 2. Send thank-you confirmation email to the user
+    let autoReplySent = false;
+    try {
+      await transporter.sendMail({
+        from: fromEmail,
+        to: cleanEmail,
+        replyTo: toEmail,
+        subject: "Thank you for contacting Vectova",
+        text: [
+          `Hi ${cleanName},`,
+          ``,
+          `Thank you for reaching out to Vectova regarding ${cleanService}.`,
+          `We have received your project inquiry and our team will review it and get back to you within 24 business hours.`,
+          ``,
+          `If you have any additional details to share, simply reply to this email or write to ${toEmail}.`,
+          ``,
+          `Best regards,`,
+          `Vectova — Build Smarter. Scale Faster.`,
+          `https://www.vectova.in`,
+        ].join("\n"),
+        html: wrapEmailHtml(`
+          <h2 style="margin: 0 0 12px; font-size: 20px; color: #fafafa;">Thank you for contacting Vectova</h2>
+          <p style="margin: 0 0 16px; font-size: 14px; line-height: 1.6; color: #d4d4d4;">
+            Hi ${escapeHtml(cleanName)},
+          </p>
+          <p style="margin: 0 0 16px; font-size: 14px; line-height: 1.6; color: #d4d4d4;">
+            Thank you for reaching out regarding <strong style="color: #fafafa;">${escapeHtml(cleanService)}</strong>. We have received your inquiry and our team will respond within <strong style="color: #fafafa;">24 business hours</strong>.
+          </p>
+          <div style="padding: 16px; background: #111111; border: 1px solid #262626; border-radius: 8px; margin-bottom: 20px;">
+            <div style="font-size: 12px; text-transform: uppercase; letter-spacing: 0.08em; color: #a3a3a3; margin-bottom: 8px;">Your Submission</div>
+            <div style="font-size: 14px; line-height: 1.6; color: #fafafa;">${safeMessageHtml}</div>
+          </div>
+          <p style="margin: 0; font-size: 13px; line-height: 1.6; color: #a3a3a3;">
+            Need to add anything else? Reply directly to this email or reach us at <a href="mailto:${escapeHtml(toEmail)}" style="color: #fafafa;">${escapeHtml(toEmail)}</a>.
+          </p>
+          <hr style="border: none; border-top: 1px solid #262626; margin: 20px 0;" />
+          <p style="margin: 0; font-size: 12px; color: #a3a3a3;">
+            Vectova &mdash; Build Smarter. Scale Faster. &bull; <a href="https://www.vectova.in" style="color: #fafafa; text-decoration: none;">vectova.in</a>
+          </p>
+        `),
       });
+      autoReplySent = true;
+    } catch (replyErr) {
+      console.warn("[vectova-backend] Thank-you email failed:", replyErr.message);
     }
 
-    return res.status(200).json({ ok: true, id: data?.id });
+    return res.status(200).json({ ok: true, id: info?.messageId, autoReplySent });
   } catch (err) {
-    console.error("[vectova-backend] Unexpected error:", err);
-    return res.status(500).json({
+    console.error("[vectova-backend] SMTP error:", err);
+    return res.status(502).json({
       error: "Unable to send your inquiry right now. Please try again.",
     });
   }
