@@ -14,10 +14,7 @@ jobs:
         env:
           BACKEND_HEALTH_URL: ${{ secrets.BACKEND_HEALTH_URL }}
         run: |
-          if [ -z "$BACKEND_HEALTH_URL" ]; then
-            echo "BACKEND_HEALTH_URL secret is not set; skipping ping."
-            exit 0
-          fi
-          curl -fsS --max-time 15 "$BACKEND_HEALTH_URL"
+          TARGET_URL="${BACKEND_HEALTH_URL:-https://vectova.onrender.com/api/health}"
+          curl -fsS --max-time 15 "$TARGET_URL"
           echo ""
           echo "Keep-alive ping succeeded."

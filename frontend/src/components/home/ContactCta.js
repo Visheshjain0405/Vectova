@@ -7,7 +7,7 @@ import { Mail, Clock, ShieldCheck, ArrowRight, CheckCircle2, Sparkles, AlertCirc
 import { SITE_CONFIG } from "@/constants/site";
 
 const API_BASE_URL = (
-  process.env.NEXT_PUBLIC_API_BASE_URL || "http://localhost:8000/api"
+  process.env.NEXT_PUBLIC_API_BASE_URL || "https://vectova.onrender.com/api"
 ).replace(/\/+$/, "");
 
 
